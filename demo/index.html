@@ -18,11 +18,12 @@
 The panel shows the current bot-confidence window score; a breach banner fires at the threshold.</p>
 
 <form id="demo-form" class="login">
-  <label>Email <input id="username" name="username" type="email" autocomplete="off" /></label>
-  <label>Password <input id="password" name="password" type="password" autocomplete="off" /></label>
+  <label>Email <input id="username" name="username" type="email" required autocomplete="off" /></label>
+  <label>Password <input id="password" name="password" type="password" required autocomplete="off" /></label>
   <label><span><input id="remember" type="checkbox" /> Remember me</span></label>
   <button id="login-btn" type="submit">Log in</button>
   <button id="save-btn" type="button">Save draft</button>
+  <span id="draft-status" hidden>Draft saved ✓</span>
   <span id="submitted" hidden>Submitted ✓ (form was filled and submitted)</span>
 </form>
 
@@ -38,9 +39,17 @@ The panel shows the current bot-confidence window score; a breach banner fires a
 <aside id="panel"></aside>
 <script type="module" src="./app.js"></script>
 <script type="module">
-document.getElementById('demo-form').addEventListener('submit', (e) => {
+const form = document.getElementById('demo-form');
+form.addEventListener('submit', (e) => {
   e.preventDefault();
   document.getElementById('submitted').hidden = false;
+});
+// Any edit invalidates the stale confirmation.
+form.addEventListener('input', () => {
+  document.getElementById('submitted').hidden = true;
+});
+document.getElementById('save-btn').addEventListener('click', () => {
+  document.getElementById('draft-status').hidden = false;
 });
 </script>
 </body>

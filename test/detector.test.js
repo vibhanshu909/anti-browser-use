@@ -208,6 +208,39 @@ test('bulk insertText with no recent keydown counts as fill-without-keys', () =>
   detector.stop();
 });
 
+test('click without pointerdown (element.click()) counts as synthetic; real clicks do not', () => {
+  const { detector, advance, fire } = setup();
+  const rect = { left: 400, top: 100, width: 200, height: 80 };
+  // real click: pointerdown stream present -> not synthetic
+  fire('pointermove', { clientX: 500, clientY: 140 });
+  fire('pointerdown', { clientX: 500, clientY: 140, target: botTarget(rect) });
+  advance(100);
+  fire('pointerup', { clientX: 500, clientY: 140 });
+  fire('click', { clientX: 500, clientY: 140, target: botTarget(rect) });
+  assert.equal(detector.getDetails().signals.syntheticClicks.samples, 0);
+  // JS click: no pointer stream at all -> synthetic, and center-sampled
+  advance(400);
+  fire('click', { clientX: 500, clientY: 140, target: botTarget(rect) });
+  const sig = detector.getDetails().signals;
+  assert.equal(sig.syntheticClicks.samples, 1);
+  assert.equal(sig.centerClicks.samples, 2); // pointerdown sample + click fallback sample
+  assert.equal(sig.centerClicks.score, 1);
+  detector.stop();
+});
+
+test('JS-dispatched input (no inputType/data) with no recent key counts as fill-without-keys', () => {
+  const { detector, advance, fire } = setup();
+  fire('input', {}); // new Event('input')-style: no inputType, no data
+  assert.equal(detector.getDetails().signals.fillWithoutKeys.samples, 1);
+  // same event right after a real keystroke is just framework echo of typing
+  advance(120);
+  fire('keydown', { key: 'a' });
+  advance(10);
+  fire('input', {});
+  assert.equal(detector.getDetails().signals.fillWithoutKeys.samples, 1);
+  detector.stop();
+});
+
 test('threshold is configurable and getScore matches flush score', () => {
   const scores = [];
   const { detector, advance, fire } = setup({ threshold: 0.2, onScore: (s) => scores.push(s) });

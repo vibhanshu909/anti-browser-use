@@ -45,6 +45,7 @@ Only timings, coordinates, and metadata are captured — **never key values, typ
 |---|---|---|
 | `pointermove` | `clientX/Y`, timestamp | inter-move `dt`, distance, path length, movement efficiency (displacement ÷ path length), >250px-in-<50ms teleport jumps, move timestamps in last 1s |
 | `pointerdown` / `pointerup` | position, timestamp, target rect (`left/top/width/height`) | click count, suspicious-click flags, down→up duration, movement-start→click dwell, click offset ratios `rx=(x-left)/width`, `ry=(y-top)/height` (center ≈ 0.5/0.5) |
+| `click` | timestamp, position, target rect | clicks with no `pointerdown` in prior 250ms (synthetic-click signature); center sampling fallback when pointerdown is absent |
 | `keydown` | timestamp, key *length* only, modifier flags, `repeat` | inter-key intervals (mean, stddev, coefficient of variation), Ctrl/Cmd+V timing for paste provenance |
 | `paste` | timestamp | paste provenance: within 1s of Ctrl/Cmd+V or a context-menu event = legitimate; otherwise suspicious |
 | `input` | `inputType`, `data` *length* only | bulk `insertText` (>2 chars) with no keydown in the prior 300ms = keyless fill |
@@ -60,6 +61,7 @@ Score = `1 − exp(−Σ weightᵢ · signalᵢ · saturationᵢ)`, where `satur
 |---|---:|---|---|---|
 | `environment` | 2.2 | 1 | `webdriver=false` | `webdriver=true` / HeadlessChrome UA (Playwright/Puppeteer-launched browsers) |
 | `teleportClicks` | 1.5 | 3 clicks | continuous pointer stream before every click | clicks with <3 moves in the prior second, or a >250px jump landing <300ms before the press |
+| `syntheticClicks` | 1.3 | 1–2 clicks | every click preceded by `pointerdown` within 250ms | `click` with no preceding `pointerdown` (`element.click()`, JS-dispatched clicks); also samples the click target's center when pointerdown is absent |
 | `fillWithoutKeys` | 1.2 | 1–2 events | typing, Ctrl+V paste, autofill-with-keys, menu paste | `insertText`/programmatic fill, bare `paste` with no key/menu provenance |
 | `clickDuration` | 1.1 | 4 clicks | ~100ms holds, high variance | ~0–10ms holds, near-zero variance |
 | `typingRhythm` | 0.9 | 9 key intervals | bursty, word-boundary pauses, CV ≳ 0.35 | fixed-delay `keyboard.type`, CV < 0.15 |

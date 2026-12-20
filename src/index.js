@@ -12,6 +12,7 @@ export const BREACH_EVENT = 'agent-behavior:breach';
 const WEIGHTS = {
   environment: 2.2, // navigator.webdriver / HeadlessChrome -> deterministic
   teleportClicks: 1.5, // clicks with ~no preceding pointer stream (CDP/Playwright signature)
+  syntheticClicks: 1.3, // click events with no preceding pointerdown (element.click() / dispatchEvent)
   trajectory: 0.45, // straight-line movement efficiency (weak alone, humans move straight too)
   clickDuration: 1.1, // near-zero-variance, near-zero-duration clicks
   clickDwell: 0.35, // movement-start -> click in <80ms, repeatedly
@@ -50,6 +51,8 @@ function freshState() {
     centerClicks: 0,
     centerTotal: 0,
     downT: null,
+    lastPointerDownT: null,
+    syntheticClicks: 0,
     // keyboard / fill
     lastPrintableKeyT: null,
     keyIntervals: [],
@@ -138,6 +141,13 @@ export function createBotDetector(options = {}) {
       saturation: Math.min(1, s.totalClicks / 3),
     };
 
+    signals.syntheticClicks = {
+      score: s.syntheticClicks > 0 ? 1 : 0,
+      weight: WEIGHTS.syntheticClicks,
+      samples: s.syntheticClicks,
+      saturation: Math.min(1, s.syntheticClicks / 2),
+    };
+
     const effs = currentEfficiencySamples();
     const avgEff = mean(effs);
     signals.trajectory = {
@@ -181,14 +191,14 @@ export function createBotDetector(options = {}) {
     if (iv.length >= 9) {
       const c = cv(iv);
       const m = mean(iv);
-      typeScore = c < 0.15 ? 1 : c < 0.25 ? 0.6 : c < 0.35 ? 0.3 : 0;
+      typeScore = c < 0.12 ? 1 : c < 0.2 ? 0.6 : c < 0.3 ? 0.3 : 0;
       if (m < 12) typeScore = Math.max(typeScore, 0.8); // sustained <12ms/key is not fingers
     }
     signals.typingRhythm = {
       score: typeScore,
       weight: WEIGHTS.typingRhythm,
       samples: iv.length,
-      saturation: Math.min(1, iv.length / 9),
+      saturation: Math.min(1, iv.length / 12),
     };
 
     signals.fillWithoutKeys = {
@@ -321,6 +331,7 @@ export function createBotDetector(options = {}) {
       }
 
       s.downT = time;
+      s.lastPointerDownT = time;
       finalizePath();
       maybeBreach();
     },
@@ -331,6 +342,33 @@ export function createBotDetector(options = {}) {
       if (s.downT != null) {
         s.clickDurations.push(time - s.downT);
         s.downT = null;
+      }
+      maybeBreach();
+    },
+
+    // element.click() and dispatchEvent(new Event('click')) produce a click
+    // with NO preceding pointerdown — a signature real input never has.
+    // When pointerdown is missing we also sample the click target's center
+    // here, since pointerdown-based center detection can't see these clicks.
+    click(e) {
+      const time = t();
+      s.eventCount++;
+      const hasPointer = s.lastPointerDownT != null && time - s.lastPointerDownT < 250;
+      if (!hasPointer) {
+        s.syntheticClicks++;
+        try {
+          const rect = e.target?.getBoundingClientRect?.();
+          const x = e.clientX ?? e.pageX;
+          const y = e.clientY ?? e.pageY;
+          if (rect && rect.width > 0 && rect.height > 0 && typeof x === 'number' && typeof y === 'number') {
+            s.centerTotal++;
+            const rx = (x - rect.left) / rect.width;
+            const ry = (y - rect.top) / rect.height;
+            if (Math.abs(rx - 0.5) < 0.08 && Math.abs(ry - 0.5) < 0.08) s.centerClicks++;
+          }
+        } catch {
+          /* target without geometry */
+        }
       }
       maybeBreach();
     },
@@ -371,13 +409,17 @@ export function createBotDetector(options = {}) {
       const time = t();
       s.eventCount++;
       const data = e.data;
+      // Bulk insertText with no recent keystroke...
       const bulkInsert =
         typeof e.inputType === 'string' &&
         e.inputType.startsWith('insert') &&
         typeof data === 'string' &&
         data.length > 2;
+      // ...or a JS-dispatched input event (new Event('input') / native-setter
+      // fills have no inputType and no data) with no recent keystroke.
+      const jsDispatched = e.inputType == null;
       const recentKey = s.lastPrintableKeyT != null && time - s.lastPrintableKeyT <= 300;
-      if (bulkInsert && !recentKey) s.suspiciousFills++;
+      if ((bulkInsert || jsDispatched) && !recentKey) s.suspiciousFills++;
       maybeBreach();
     },
 
@@ -398,6 +440,7 @@ export function createBotDetector(options = {}) {
     pointermove: { passive: true },
     pointerdown: { passive: true },
     pointerup: { passive: true },
+    click: {},
     keydown: {},
     contextmenu: {},
     paste: {},
@@ -432,7 +475,18 @@ export function createBotDetector(options = {}) {
   }
 
   function reset() {
+    // Window counters reset, but physical-stream provenance carries over:
+    // a pointerdown just before the tick still explains its click just after,
+    // and moves just before the tick still precede the next click.
+    const prev = s;
     s = freshState();
+    s.lastPointerDownT = prev.lastPointerDownT;
+    s.lastPasteComboT = prev.lastPasteComboT;
+    s.lastContextMenuT = prev.lastContextMenuT;
+    s.lastPrintableKeyT = prev.lastPrintableKeyT;
+    s.lastMove = prev.lastMove;
+    s.moveTimes = prev.moveTimes;
+    s.lastTeleportT = prev.lastTeleportT;
     return api;
   }
 

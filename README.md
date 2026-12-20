@@ -77,11 +77,12 @@ window.addEventListener(BREACH_EVENT, (e) => console.log('agent likely', e.detai
 
 ## What it detects
 
-Nine explainable signals — `details.signals` in every emission shows each sub-score and its sample count, so you can see *why* a session was flagged:
+Ten explainable signals — `details.signals` in every emission shows each sub-score and its sample count, so you can see *why* a session was flagged:
 
 | Signal | Agent tell it catches |
 |---|---|
 | `teleportClicks` | Clicks with no preceding pointer stream, or >250px cursor jumps in <50ms straight into a click |
+| `syntheticClicks` | `click` events with no preceding `pointerdown` — the `element.click()` / JS-dispatched-click signature real input never has |
 | `trajectory` | Perfectly straight-line cursor travel (movement efficiency ≈ 1.0) |
 | `clickDwell` | Clicking <80ms after movement starts, repeatedly — no aim/settle time |
 | `centerClicks` | Clicks landing on the exact center of the target element's bounding box |

@@ -19,17 +19,16 @@
   <button id="search-btn" type="submit">Search</button>
   <label>Sort
     <select id="sort" name="sort">
-      <option>Featured</option><option>Price ascending</option><option>Price descending</option>
+      <option value="featured">Featured</option>
+      <option value="price-asc">Price ascending</option>
+      <option value="price-desc">Price descending</option>
     </select>
   </label>
+  <span id="cart-count">Cart: 0</span>
 </form>
 <p id="results-meta"></p>
 <main class="grid" id="products"></main>
-<nav class="pagination">
-  <a href="./shop.html?page=1">1</a>
-  <a href="./shop.html?page=2">2</a>
-  <a href="./detail.html?type=product&id=1">Deal of the day</a>
-</nav>
+<nav class="pagination" id="pagination"></nav>
 <aside id="panel"></aside>
 <script type="module" src="./app.js"></script>
 <script type="module">
@@ -39,20 +38,66 @@ const PRODUCTS = [
   ['Portable SSD 1TB', 89], ['Laptop stand', 45], ['Smart lamp', 59],
   ['Noise-cancelling earbuds', 119], ['Graphics tablet', 199], ['Desk mat XL', 25],
 ];
+const PAGE_SIZE = 6;
 const params = new URLSearchParams(location.search);
 const q = (params.get('q') ?? '').toLowerCase();
-const page = Number(params.get('page') ?? 1);
-const shown = PRODUCTS.filter(([t]) => !q || t.toLowerCase().includes(q));
+const sort = params.get('sort') ?? 'featured';
+const pageNum = Math.max(1, Number(params.get('page') ?? 1) || 1);
+
+const placeholder = (label, hue) =>
+  'data:image/svg+xml;utf8,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240" viewBox="0 0 400 240">` +
+    `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">` +
+    `<stop offset="0" stop-color="hsl(${hue},45%,72%)"/><stop offset="1" stop-color="hsl(${(hue + 60) % 360},45%,55%)"/>` +
+    `</linearGradient></defs><rect width="400" height="240" fill="url(#g)"/>` +
+    `<text x="50%" y="52%" font-family="system-ui" font-size="20" fill="#222" text-anchor="middle">${label}</text></svg>`);
+
+let items = PRODUCTS.map(([title, price], i) => ({ id: i + 1, title, price }))
+  .filter((p) => !q || p.title.toLowerCase().includes(q));
+if (sort === 'price-asc') items = [...items].sort((a, b) => a.price - b.price);
+if (sort === 'price-desc') items = [...items].sort((a, b) => b.price - a.price);
+
+const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+const page = Math.min(pageNum, totalPages);
+const shown = items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+const searchEl = document.getElementById('search');
+searchEl.value = params.get('q') ?? '';
+document.getElementById('sort').value = sort;
 document.getElementById('results-meta').textContent =
-  `${shown.length} result(s)${q ? ` for “${params.get('q')}”` : ''} — page ${page}`;
-document.getElementById('products').innerHTML = shown.map(([title, price], i) => `
+  `${items.length} result(s)${q ? ` for “${params.get('q')}”` : ''} — page ${page} of ${totalPages}`;
+
+document.getElementById('products').innerHTML = shown.map((p) => `
   <article class="product">
-    <img alt="" />
-    <a href="./detail.html?type=product&id=${i + 1}">${title}</a>
-    <p class="price">$${price}</p>
-    <button type="button" class="buy">Add to cart</button>
-  </article>`).join('');
-document.getElementById('search')?.focus({ preventScroll: true });
+    <img src="${placeholder(p.title, (p.id * 47) % 360)}" alt="${p.title}" />
+    <a href="./detail.html?type=product&id=${p.id}">${p.title}</a>
+    <p class="price">$${p.price}</p>
+    <button type="button" class="buy" data-id="${p.id}">Add to cart</button>
+  </article>`).join('') || '<p>No results.</p>';
+
+const pageLink = (n, label) => {
+  const u = new URLSearchParams({ page: String(n) });
+  if (params.get('q')) u.set('q', params.get('q'));
+  if (sort !== 'featured') u.set('sort', sort);
+  return `<a href="./shop.html?${u}">${label}</a>`;
+};
+document.getElementById('pagination').innerHTML =
+  Array.from({ length: totalPages }, (_, i) => pageLink(i + 1, String(i + 1))).join('') +
+  ` <a href="./detail.html?type=product&id=1">Deal of the day</a>`;
+
+// Cart persists across shop/detail navigations (same-origin sessionStorage).
+const cartEl = document.getElementById('cart-count');
+const renderCart = () => { cartEl.textContent = `Cart: ${sessionStorage.getItem('abu-cart') ?? 0}`; };
+renderCart();
+document.getElementById('products').addEventListener('click', (e) => {
+  const btn = e.target.closest('.buy');
+  if (!btn) return;
+  sessionStorage.setItem('abu-cart', String(Number(sessionStorage.getItem('abu-cart') ?? 0) + 1));
+  renderCart();
+  const original = btn.textContent;
+  btn.textContent = 'Added ✓';
+  setTimeout(() => { btn.textContent = original; }, 1200);
+});
 </script>
 </body>
 </html>

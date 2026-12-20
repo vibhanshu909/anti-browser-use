@@ -15,7 +15,7 @@
 </nav>
 <h1>Ideas feed</h1>
 <main class="masonry" id="feed"></main>
-<div id="sentinel">Loading more…</div>
+<div id="sentinel">Scroll for more ↓</div>
 <aside id="panel"></aside>
 <script type="module" src="./app.js"></script>
 <script type="module">
@@ -23,12 +23,20 @@ const feed = document.getElementById('feed');
 const sentinel = document.getElementById('sentinel');
 let nextId = 1;
 
+const placeholder = (label, hue, h) =>
+  'data:image/svg+xml;utf8,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="${h}" viewBox="0 0 400 ${h}">` +
+    `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">` +
+    `<stop offset="0" stop-color="hsl(${hue},45%,72%)"/><stop offset="1" stop-color="hsl(${(hue + 60) % 360},45%,55%)"/>` +
+    `</linearGradient></defs><rect width="400" height="${h}" fill="url(#g)"/>` +
+    `<text x="50%" y="52%" font-family="system-ui" font-size="18" fill="#222" text-anchor="middle">${label}</text></svg>`);
+
 function card(id) {
   const a = document.createElement('a');
   a.className = 'card';
   a.href = `./detail.html?type=pin&id=${id}`;
   const h = 140 + ((id * 53) % 180);
-  a.innerHTML = `<img style="height:${h}px" alt="" /><span class="t">Idea #${id} — save for later</span>`;
+  a.innerHTML = `<img style="height:${h}px" src="${placeholder(`Idea #${id}`, (id * 47) % 360, h)}" alt="Idea #${id}" /><span class="t">Idea #${id} — save for later</span>`;
   return a;
 }
 
@@ -38,7 +46,10 @@ function loadBatch(n = 8) {
 loadBatch(12);
 
 new IntersectionObserver((entries) => {
-  if (entries[0].isIntersecting) loadBatch(8);
+  if (!entries[0].isIntersecting) return;
+  sentinel.textContent = 'Loading more…';
+  loadBatch(8);
+  sentinel.textContent = 'Scroll for more ↓';
 }).observe(sentinel);
 </script>
 </body>

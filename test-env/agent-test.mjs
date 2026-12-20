@@ -192,9 +192,13 @@ function makeHuman(page, seed) {
     await sleep(150 + rand() * 150);
   };
   const typeHuman = async (text) => {
+    let i = 0;
     for (const ch of text) {
       await page.keyboard.type(ch);
-      await sleep(70 + rand() * 190);
+      let pause = 70 + rand() * 190;
+      if (ch === ' ') pause += 250 + rand() * 300; // word-boundary planning pause
+      if (++i % 6 === 0) pause += 200 + rand() * 300; // occasional hesitation
+      await sleep(pause);
     }
   };
   const scrollVaried = async (deltas) => {
@@ -312,6 +316,8 @@ async function humanMultipage(page) {
   await h.clickNear('nav a[href*="social"]');
   await page.waitForURL(/social\.html/);
   await h.scrollVaried([200, 540, 130, 380, 90, 460]);
+  await page.keyboard.press('Home'); // first post is above the fold after scrolling
+  await page.waitForTimeout(500);
   await h.clickNear(page.locator('.post .like-btn').first());
   await h.clickNear(page.locator('.post .comment-input').first());
   await h.typeHuman('Great shot!');
@@ -400,7 +406,10 @@ async function main() {
     await humanMultipage(mpHuman);
     const mpHumanBreaches = await sessionBreaches(mpHuman);
     await report(mpHuman, 'human multi-page (shop/feed/social)');
-    console.log(`cross-page breaches=${mpHumanBreaches.length}`);
+    console.log(`cross-page breaches=${mpHumanBreaches.length} pages=${[...new Set(mpHumanBreaches.map((b) => b.page))].join(',')}`);
+    for (const b of mpHumanBreaches) {
+      console.log(`  breach@${b.page} score=${b.score.toFixed(3)}`, Object.entries(b.signals).filter(([, s]) => s.score > 0).map(([n, s]) => `${n}=${s.score.toFixed(2)}(n=${s.samples})`).join(' '));
+    }
     await mpHuman.screenshot({ path: join(evidenceDir, 'multipage-human.png') });
     const mpHumanClean = mpHumanBreaches.length === 0;
     console.log(mpHumanClean ? 'HUMAN MULTI-PAGE: not flagged ✓' : 'HUMAN MULTI-PAGE: flagged ✗ (false positive)');

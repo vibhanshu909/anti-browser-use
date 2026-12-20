@@ -5,7 +5,7 @@ import { createBotDetector } from '../src/index.js';
 
 const params = new URLSearchParams(location.search);
 const threshold = Number(params.get('threshold') ?? 0.75);
-const intervalMs = Number(params.get('intervalMs') ?? 1000);
+const intervalMs = Number(params.get('intervalMs') ?? 5000);
 
 let panel = document.getElementById('panel');
 if (!panel) {
@@ -32,6 +32,8 @@ const logEl = panel.querySelector('#log');
 window.__breaches = [];
 
 function render(details) {
+  // Banner reflects the *current* window; the log below keeps breach history.
+  breachEl.style.display = details.score >= threshold ? 'block' : 'none';
   scoreEl.textContent = details.score.toFixed(3);
   barEl.style.width = `${Math.round(details.score * 100)}%`;
   metaEl.textContent = `events=${details.eventCount} threshold=${threshold} interval=${intervalMs}ms page=${location.pathname.split('/').pop()}`;

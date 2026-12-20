@@ -15,11 +15,11 @@
 </nav>
 <h1>Social feed</h1>
 <div class="stories">
-  <div class="story">Ava</div><div class="story">Ben</div><div class="story">Cid</div>
-  <div class="story">Dee</div><div class="story">Eli</div><div class="story">Fay</div>
+  <div class="story" data-user="ava">Ava</div><div class="story" data-user="ben">Ben</div><div class="story" data-user="cid">Cid</div>
+  <div class="story" data-user="dee">Dee</div><div class="story" data-user="eli">Eli</div><div class="story" data-user="fay">Fay</div>
 </div>
 <main id="posts"></main>
-<div id="sentinel">Loading more…</div>
+<div id="sentinel">Scroll for more ↓</div>
 <aside id="panel"></aside>
 <script type="module" src="./app.js"></script>
 <script type="module">
@@ -28,14 +28,23 @@ const sentinel = document.getElementById('sentinel');
 const NAMES = ['ava', 'ben', 'cid', 'dee', 'eli', 'fay', 'gus', 'hal'];
 let nextId = 1;
 
+const placeholder = (label, hue) =>
+  'data:image/svg+xml;utf8,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">` +
+    `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">` +
+    `<stop offset="0" stop-color="hsl(${hue},45%,72%)"/><stop offset="1" stop-color="hsl(${(hue + 60) % 360},45%,55%)"/>` +
+    `</linearGradient></defs><rect width="800" height="500" fill="url(#g)"/>` +
+    `<text x="50%" y="52%" font-family="system-ui" font-size="24" fill="#222" text-anchor="middle">${label}</text></svg>`);
+
 function post(id) {
   const name = NAMES[(id - 1) % NAMES.length];
   const el = document.createElement('article');
   el.className = 'post';
   el.dataset.id = String(id);
+  el.dataset.user = name;
   el.innerHTML = `
     <strong>${name}</strong>
-    <img class="photo" alt="" data-id="${id}" />
+    <img class="photo" src="${placeholder(`Photo by ${name}`, (id * 71) % 360)}" alt="Photo by ${name}" data-id="${id}" />
     <div class="actions">
       <button type="button" class="like-btn">♡ <span class="likes">0</span></button>
       <a href="./detail.html?type=post&id=${id}">View post</a>
@@ -45,15 +54,20 @@ function post(id) {
       <input class="comment-input" placeholder="Add a comment…" autocomplete="off" />
       <button type="submit">Post</button>
     </form>`;
-  const like = () => {
+  let liked = false;
+  const setLiked = (value) => {
+    if (liked === value) return;
+    liked = value;
     const likes = el.querySelector('.likes');
-    likes.textContent = String(Number(likes.textContent) + 1);
+    likes.textContent = String(Number(likes.textContent) + (liked ? 1 : -1));
+    el.querySelector('.like-btn').firstChild.textContent = liked ? '♥ ' : '♡ ';
   };
-  el.querySelector('.like-btn').addEventListener('click', like);
-  el.querySelector('.photo').addEventListener('dblclick', like);
+  el.querySelector('.like-btn').addEventListener('click', () => setLiked(!liked));
+  el.querySelector('.photo').addEventListener('dblclick', () => setLiked(true));
   el.querySelector('.comment-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const input = el.querySelector('.comment-input');
+    if (!input.value.trim()) return;
     const li = document.createElement('li');
     li.textContent = input.value;
     el.querySelector('.comments').appendChild(li);
@@ -68,8 +82,20 @@ function loadBatch(n = 3) {
 loadBatch(3);
 
 new IntersectionObserver((entries) => {
-  if (entries[0].isIntersecting) loadBatch(3);
+  if (!entries[0].isIntersecting) return;
+  sentinel.textContent = 'Loading more…';
+  loadBatch(3);
+  sentinel.textContent = 'Scroll for more ↓';
 }).observe(sentinel);
+
+document.querySelector('.stories').addEventListener('click', (e) => {
+  const story = e.target.closest('.story');
+  if (!story) return;
+  story.classList.add('seen');
+  document
+    .querySelector(`.post[data-user="${story.dataset.user}"]`)
+    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 </script>
 </body>
 </html>
