@@ -1,0 +1,50 @@
+{
+  "name": "anti-browser-use",
+  "version": "0.1.0",
+  "description": "Detect AI browsing agents and browser automation (Playwright, Puppeteer, CDP agents like Skydive/Browser Use) on your website. Scores teleporting cursors, straight-line paths, dead-center clicks and metronome typing as a 0-1 bot-confidence value with threshold-breach callbacks.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/index.js",
+  "module": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js",
+      "default": "./src/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/detector.test.js",
+    "demo": "node demo/server.mjs",
+    "test:agent": "node test-env/agent-test.mjs"
+  },
+  "keywords": [
+    "bot-detection",
+    "anti-bot",
+    "ai-agent-detection",
+    "browser-agent-detection",
+    "browser-automation-detection",
+    "playwright-detection",
+    "puppeteer-detection",
+    "cdp-detection",
+    "webdriver-detection",
+    "behavioral-biometrics",
+    "mouse-dynamics",
+    "keystroke-dynamics",
+    "skydive",
+    "browser-use"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}

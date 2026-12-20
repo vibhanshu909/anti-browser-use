@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>anti-browser-use — live detection demo</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 760px; }
+  form { display: grid; gap: .75rem; max-width: 340px; margin-bottom: 2rem; }
+  label { display: grid; gap: .25rem; font-size: .9rem; }
+  input, button { font: inherit; padding: .5rem .75rem; }
+  #scroller { height: 180px; overflow-y: scroll; border: 1px solid #999; padding: .5rem 1rem; margin-bottom: 2rem; }
+  #panel { position: fixed; right: 1rem; top: 1rem; width: 280px; border: 2px solid #333; padding: 1rem; background: #fff; }
+  #score-value { font-size: 2.5rem; font-weight: 700; }
+  #bar-wrap { height: 12px; background: #eee; border: 1px solid #bbb; }
+  #bar { height: 100%; width: 0%; background: #c00; transition: width .2s; }
+  #breach { display: none; background: #c00; color: #fff; padding: .5rem; margin-top: .75rem; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; font-size: .8rem; margin-top: .75rem; }
+  td, th { border-bottom: 1px solid #ddd; padding: .2rem 0; text-align: left; }
+  #log { margin-top: .75rem; font-size: .8rem; max-height: 140px; overflow: auto; }
+  #submitted { color: #060; font-weight: 700; }
+</style>
+</head>
+<body>
+<h1>anti-browser-use — live demo</h1>
+<p>Interact normally, or drive this page with Playwright (<code>npm run test:agent</code>).
+The panel shows the current bot-confidence window score; a breach banner fires at the threshold.</p>
+
+<form id="demo-form">
+  <label>Email <input id="username" name="username" type="email" autocomplete="off" /></label>
+  <label>Password <input id="password" name="password" type="password" autocomplete="off" /></label>
+  <label><span><input id="remember" type="checkbox" /> Remember me</span></label>
+  <button id="login-btn" type="submit">Log in</button>
+  <button id="save-btn" type="button">Save draft</button>
+  <span id="submitted" hidden>Submitted ✓ (form was filled and submitted)</span>
+</form>
+
+<div id="scroller">
+  <h2>Scrollable region</h2>
+  <p>Scroll me. Agents park the cursor in the center here and wheel at a constant speed.</p>
+  <p>Filler line 1.</p><p>Filler line 2.</p><p>Filler line 3.</p><p>Filler line 4.</p>
+  <p>Filler line 5.</p><p>Filler line 6.</p><p>Filler line 7.</p><p>Filler line 8.</p>
+  <p>Filler line 9.</p><p>Filler line 10.</p><p>Filler line 11.</p><p>Filler line 12.</p>
+  <p id="bottom-marker">Bottom reached.</p>
+</div>
+
+<aside id="panel">
+  <div>Bot confidence</div>
+  <div id="score-value">0.000</div>
+  <div id="bar-wrap"><div id="bar"></div></div>
+  <div id="meta"></div>
+  <div id="breach">⚠ THRESHOLD BREACHED — likely automated agent</div>
+  <table><thead><tr><th>Signal</th><th>Score</th><th>Samples</th></tr></thead><tbody id="signals"></tbody></table>
+  <div id="log"></div>
+</aside>
+
+<script type="module">
+import { createBotDetector } from '../src/index.js';
+
+const params = new URLSearchParams(location.search);
+const threshold = Number(params.get('threshold') ?? 0.75);
+const intervalMs = Number(params.get('intervalMs') ?? 1000);
+
+const scoreEl = document.getElementById('score-value');
+const barEl = document.getElementById('bar');
+const metaEl = document.getElementById('meta');
+const breachEl = document.getElementById('breach');
+const signalsEl = document.getElementById('signals');
+const logEl = document.getElementById('log');
+
+window.__breaches = [];
+
+function render(details) {
+  scoreEl.textContent = details.score.toFixed(3);
+  barEl.style.width = `${Math.round(details.score * 100)}%`;
+  metaEl.textContent = `events=${details.eventCount} threshold=${threshold} interval=${intervalMs}ms`;
+  signalsEl.innerHTML = Object.entries(details.signals)
+    .map(([name, s]) => `<tr><td>${name}</td><td>${s.score.toFixed(2)}</td><td>${s.samples}</td></tr>`)
+    .join('');
+}
+
+const detector = createBotDetector({
+  threshold,
+  intervalMs,
+  onScore: (score, details) => render(details),
+  onBreach: (score, details) => {
+    window.__breaches.push(details);
+    breachEl.style.display = 'block';
+    const line = document.createElement('div');
+    line.textContent = `${new Date().toLocaleTimeString()} breach score=${score.toFixed(3)}`;
+    logEl.prepend(line);
+  },
+});
+window.__antiBrowserUse = detector;
+render(detector.getDetails());
+
+const form = document.getElementById('demo-form');
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  document.getElementById('submitted').hidden = false;
+  render(detector.getDetails());
+});
+</script>
+</body>
+</html>

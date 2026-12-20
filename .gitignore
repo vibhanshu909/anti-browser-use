@@ -1,0 +1,8 @@
+node_modules/
+.DS_Store
+*.tgz
+consumer/
+test-env/evidence/
+# Reference extension dumps kept locally only — never commit these.
+Meta-Muse-*/
+Playwright-*/
