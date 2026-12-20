@@ -241,6 +241,21 @@ test('JS-dispatched input (no inputType/data) with no recent key counts as fill-
   detector.stop();
 });
 
+test('typing rhythm scores the most-regular burst, ignoring >1s pauses between fields', () => {
+  const { detector, advance, fire } = setup();
+  // metronome burst 1 (field 1), long action pause, irregular burst 2 (field 2)
+  for (let i = 0; i < 12; i++) { fire('keydown', { key: 'a' }); advance(50); }
+  advance(1600);
+  for (const gap of [90, 240, 120, 400, 80, 200, 150, 320, 110, 260]) {
+    fire('keydown', { key: 'b' });
+    advance(gap);
+  }
+  const sig = detector.getDetails().signals.typingRhythm;
+  assert.equal(sig.score, 1);
+  assert.ok(sig.samples >= 9);
+  detector.stop();
+});
+
 test('threshold is configurable and getScore matches flush score', () => {
   const scores = [];
   const { detector, advance, fire } = setup({ threshold: 0.2, onScore: (s) => scores.push(s) });

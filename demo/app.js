@@ -36,7 +36,13 @@ function render(details) {
   breachEl.style.display = details.score >= threshold ? 'block' : 'none';
   scoreEl.textContent = details.score.toFixed(3);
   barEl.style.width = `${Math.round(details.score * 100)}%`;
-  metaEl.textContent = `events=${details.eventCount} threshold=${threshold} interval=${intervalMs}ms page=${location.pathname.split('/').pop()}`;
+  // Session peak survives page navigations (-score windows themselves reset).
+  let peak = Number(sessionStorage.getItem('abu-peak') ?? 0);
+  if (details.score > peak) {
+    peak = details.score;
+    sessionStorage.setItem('abu-peak', String(peak));
+  }
+  metaEl.textContent = `events=${details.eventCount} threshold=${threshold} interval=${intervalMs}ms page=${location.pathname.split('/').pop()} sessionPeak=${peak.toFixed(3)}`;
   signalsEl.innerHTML = Object.entries(details.signals)
     .map(([name, s]) => `<tr><td>${name}</td><td>${s.score.toFixed(2)}</td><td>${s.samples}</td></tr>`)
     .join('');

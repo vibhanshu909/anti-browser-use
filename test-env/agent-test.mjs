@@ -269,6 +269,8 @@ async function agentMultipage(page) {
   // Meta/Instagram-style social: fixed scroll, double-click like, keyless comment.
   await botClick(page, 'nav a[href*="social"]');
   await page.waitForURL(/social\.html/);
+  await botClick(page, '.story[data-user="ben"]');
+  await page.waitForTimeout(500);
   const postCenter = await centerOf(page, page.locator('.post .photo').first());
   await page.mouse.move(postCenter.x, postCenter.y);
   for (let i = 0; i < 8; i++) { await page.mouse.wheel(0, 500); await sleep(90); }
@@ -315,6 +317,8 @@ async function humanMultipage(page) {
 
   await h.clickNear('nav a[href*="social"]');
   await page.waitForURL(/social\.html/);
+  await h.clickNear('.story[data-user="ben"]');
+  await page.waitForTimeout(600);
   await h.scrollVaried([200, 540, 130, 380, 90, 460]);
   await page.keyboard.press('Home'); // first post is above the fold after scrolling
   await page.waitForTimeout(500);
@@ -337,6 +341,10 @@ async function report(page, label) {
   console.log(`ua: ${data.ua}`);
   for (const [name, s] of Object.entries(data.details.signals)) {
     console.log(`  ${name.padEnd(18)} score=${s.score.toFixed(2)} weight=${s.weight} samples=${s.samples}`);
+  }
+  const breachDetails = await page.evaluate(() => window.__breaches[0]?.signals);
+  if (breachDetails) {
+    console.log('  first-breach signals:', Object.entries(breachDetails).filter(([, s]) => s.score > 0).map(([n, s]) => `${n}=${s.score.toFixed(2)}(n=${s.samples})`).join(' '));
   }
   return data;
 }

@@ -36,8 +36,13 @@ const placeholder = (label, hue) =>
     `</linearGradient></defs><rect width="800" height="500" fill="url(#g)"/>` +
     `<text x="50%" y="52%" font-family="system-ui" font-size="24" fill="#222" text-anchor="middle">${label}</text></svg>`);
 
+function storedLikes() {
+  try { return JSON.parse(sessionStorage.getItem('abu-likes') ?? '{}'); } catch { return {}; }
+}
+
 function post(id) {
   const name = NAMES[(id - 1) % NAMES.length];
+  const saved = storedLikes()[id] ?? { liked: false, count: 0 };
   const el = document.createElement('article');
   el.className = 'post';
   el.dataset.id = String(id);
@@ -46,7 +51,7 @@ function post(id) {
     <strong>${name}</strong>
     <img class="photo" src="${placeholder(`Photo by ${name}`, (id * 71) % 360)}" alt="Photo by ${name}" data-id="${id}" />
     <div class="actions">
-      <button type="button" class="like-btn">♡ <span class="likes">0</span></button>
+      <button type="button" class="like-btn">${saved.liked ? '♥' : '♡'} <span class="likes">${saved.count}</span></button>
       <a href="./detail.html?type=post&id=${id}">View post</a>
     </div>
     <ul class="comments"></ul>
@@ -54,13 +59,17 @@ function post(id) {
       <input class="comment-input" placeholder="Add a comment…" autocomplete="off" />
       <button type="submit">Post</button>
     </form>`;
-  let liked = false;
+  let liked = !!saved.liked;
   const setLiked = (value) => {
     if (liked === value) return;
     liked = value;
     const likes = el.querySelector('.likes');
-    likes.textContent = String(Number(likes.textContent) + (liked ? 1 : -1));
+    const count = Number(likes.textContent) + (liked ? 1 : -1);
+    likes.textContent = String(count);
     el.querySelector('.like-btn').firstChild.textContent = liked ? '♥ ' : '♡ ';
+    const all = storedLikes();
+    all[id] = { liked, count };
+    sessionStorage.setItem('abu-likes', JSON.stringify(all));
   };
   el.querySelector('.like-btn').addEventListener('click', () => setLiked(!liked));
   el.querySelector('.photo').addEventListener('dblclick', () => setLiked(true));
@@ -83,9 +92,10 @@ loadBatch(3);
 
 new IntersectionObserver((entries) => {
   if (!entries[0].isIntersecting) return;
+  sentinel.style.visibility = 'visible';
   sentinel.textContent = 'Loading more…';
   loadBatch(3);
-  sentinel.textContent = 'Scroll for more ↓';
+  setTimeout(() => { sentinel.style.visibility = 'hidden'; }, 350);
 }).observe(sentinel);
 
 document.querySelector('.stories').addEventListener('click', (e) => {

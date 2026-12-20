@@ -55,7 +55,7 @@ function freshState() {
     syntheticClicks: 0,
     // keyboard / fill
     lastPrintableKeyT: null,
-    keyIntervals: [],
+    keyTimes: [],
     lastPasteComboT: null,
     lastContextMenuT: null,
     suspiciousFills: 0,
@@ -186,19 +186,41 @@ export function createBotDetector(options = {}) {
       saturation: Math.min(1, s.centerTotal / 4),
     };
 
-    const iv = s.keyIntervals;
+    // Burst-aware: agents type field-by-field with action pauses between
+    // fields. Pooling those >1s pauses into the CV would mask a metronome
+    // burst — so score the most-regular burst (min CV) of >=9 intervals.
     let typeScore = 0;
-    if (iv.length >= 9) {
-      const c = cv(iv);
-      const m = mean(iv);
-      typeScore = c < 0.12 ? 1 : c < 0.2 ? 0.6 : c < 0.3 ? 0.3 : 0;
-      if (m < 12) typeScore = Math.max(typeScore, 0.8); // sustained <12ms/key is not fingers
+    let bestBurst = 0;
+    {
+      const bursts = [];
+      let cur = [];
+      for (let i = 0; i < s.keyTimes.length; i++) {
+        if (i > 0 && s.keyTimes[i] - s.keyTimes[i - 1] > 1000) {
+          bursts.push(cur);
+          cur = [];
+        }
+        cur.push(s.keyTimes[i]);
+      }
+      if (cur.length) bursts.push(cur);
+      let bestCv = Infinity;
+      for (const b of bursts) {
+        const iv = b.slice(1).map((t, i) => t - b[i]).filter((g) => g > 0);
+        if (iv.length < 9) continue;
+        const c = cv(iv);
+        if (c < bestCv) {
+          bestCv = c;
+          bestBurst = iv.length;
+          const m = mean(iv);
+          typeScore = c < 0.12 ? 1 : c < 0.2 ? 0.6 : c < 0.3 ? 0.3 : 0;
+          if (m < 12) typeScore = Math.max(typeScore, 0.8); // sustained <12ms/key is not fingers
+        }
+      }
     }
     signals.typingRhythm = {
       score: typeScore,
       weight: WEIGHTS.typingRhythm,
-      samples: iv.length,
-      saturation: Math.min(1, iv.length / 12),
+      samples: bestBurst,
+      saturation: Math.min(1, bestBurst / 12),
     };
 
     signals.fillWithoutKeys = {
@@ -383,10 +405,7 @@ export function createBotDetector(options = {}) {
       }
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (key.length !== 1) return;
-      if (s.lastPrintableKeyT != null) {
-        const gap = time - s.lastPrintableKeyT;
-        if (gap > 0 && gap <= 3000) s.keyIntervals.push(gap);
-      }
+      s.keyTimes.push(time);
       s.lastPrintableKeyT = time;
       maybeBreach();
     },

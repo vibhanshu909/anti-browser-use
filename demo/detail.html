@@ -55,16 +55,26 @@ if (type === 'product') {
   });
 } else {
   const label = type === 'pin' ? `Idea #${id}` : `Post by ${NAMES[(id - 1) % NAMES.length]} #${id}`;
+  // Likes sync with the social feed via sessionStorage (posts keyed by id).
+  const likeKey = type === 'post' ? String(id) : `pin-${id}`;
+  const loadLikes = () => {
+    try { return JSON.parse(sessionStorage.getItem('abu-likes') ?? '{}'); } catch { return {}; }
+  };
+  const saved = loadLikes()[likeKey] ?? { liked: false, count: 0 };
   detail.innerHTML = `
     <h1 id="detail-title">${label}</h1>
     <img src="${placeholder(label, (id * 71) % 360)}" alt="${label}" style="width:100%;max-width:520px;height:300px;object-fit:cover" />
-    <p><button id="like-btn" type="button">♡ <span id="likes">0</span></button></p>`;
-  let liked = false;
+    <p><button id="like-btn" type="button">${saved.liked ? '♥' : '♡'} <span id="likes">${saved.count}</span></button></p>`;
+  let liked = !!saved.liked;
   document.getElementById('like-btn').addEventListener('click', (e) => {
     liked = !liked;
     const el = document.getElementById('likes');
-    el.textContent = String(Number(el.textContent) + (liked ? 1 : -1));
+    const count = Number(el.textContent) + (liked ? 1 : -1);
+    el.textContent = String(count);
     e.currentTarget.firstChild.textContent = liked ? '♥ ' : '♡ ';
+    const all = loadLikes();
+    all[likeKey] = { liked, count };
+    sessionStorage.setItem('abu-likes', JSON.stringify(all));
   });
 }
 </script>
