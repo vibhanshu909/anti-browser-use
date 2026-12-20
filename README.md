@@ -121,9 +121,9 @@ npm run demo          # http://127.0.0.1:4173/demo/ — move/type/scroll and wat
 npm run test:agent    # Playwright drives the demo: textbook CDP agent vs human-like control
 ```
 
-`npm run test:agent` launches Chrome via Playwright (`channel: 'chrome'`, or install a bundled Chromium with `npx playwright-core install chromium`), runs a CDP-style agent sequence — teleporting cursor, dead-center clicks with ~0ms hold, `insertText` fill, fixed-delay typing, metronome scrolling — then a human-like sequence (curved paths, varied aim points/timing). It asserts the agent breaches `0.75` and the human-like run doesn't, prints every signal, and saves screenshots to `test-env/evidence/`.
+`npm run test:agent` launches Chrome via Playwright (`channel: 'chrome'`, or install a bundled Chromium with `npx playwright-core install chromium`) and runs four scenarios: a CDP-style agent (teleporting cursor, dead-center clicks with ~0ms hold, `insertText` fill, fixed-delay typing, metronome scrolling) and a **multi-page journey** across simulated big-site layouts — an Amazon-style shop (search → product → add-to-cart), a Pinterest-style masonry feed with infinite scroll, and a Meta/Instagram-style social feed (scroll, double-click like, keyless comment) — each with a human-like control (curved paths, varied aim points/timing, per-character typing). Breaches persist across page navigations (via `sessionStorage`, as a real app would report them to its server). It asserts agents breach `0.75` and human-like runs don't, prints every signal, and saves screenshots to `test-env/evidence/`.
 
-Last verified locally: **agent scored 0.988 and breached; human-like control scored 0.366 and was not flagged** (with `navigator.webdriver` masked in the rig so the result reflects behavior, not the launch flag).
+Last verified locally: **agent scored 0.987 and breached; human-like control scored 0.36 and was not flagged** — and in the multi-page journey the agent breached on the shop, detail, and social pages (3 cross-page breaches) while the human-like run stayed clean (0 breaches). (`navigator.webdriver` is masked in the rig so results reflect behavior, not the launch flag.)
 
 ## Privacy & limitations
 

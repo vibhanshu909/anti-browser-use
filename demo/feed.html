@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Feed — anti-browser-use demo</title>
+<link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+<nav>
+  <a href="./index.html">Home form</a>
+  <a href="./shop.html">Shop</a>
+  <a href="./feed.html">Feed</a>
+  <a href="./social.html">Social</a>
+</nav>
+<h1>Ideas feed</h1>
+<main class="masonry" id="feed"></main>
+<div id="sentinel">Loading more…</div>
+<aside id="panel"></aside>
+<script type="module" src="./app.js"></script>
+<script type="module">
+const feed = document.getElementById('feed');
+const sentinel = document.getElementById('sentinel');
+let nextId = 1;
+
+function card(id) {
+  const a = document.createElement('a');
+  a.className = 'card';
+  a.href = `./detail.html?type=pin&id=${id}`;
+  const h = 140 + ((id * 53) % 180);
+  a.innerHTML = `<img style="height:${h}px" alt="" /><span class="t">Idea #${id} — save for later</span>`;
+  return a;
+}
+
+function loadBatch(n = 8) {
+  for (let i = 0; i < n; i++) feed.appendChild(card(nextId++));
+}
+loadBatch(12);
+
+new IntersectionObserver((entries) => {
+  if (entries[0].isIntersecting) loadBatch(8);
+}).observe(sentinel);
+</script>
+</body>
+</html>

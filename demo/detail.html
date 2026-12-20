@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Detail — anti-browser-use demo</title>
+<link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+<nav>
+  <a href="./index.html">Home form</a>
+  <a href="./shop.html">Shop</a>
+  <a href="./feed.html">Feed</a>
+  <a href="./social.html">Social</a>
+</nav>
+<main id="detail"></main>
+<aside id="panel"></aside>
+<script type="module" src="./app.js"></script>
+<script type="module">
+const params = new URLSearchParams(location.search);
+const type = params.get('type') ?? 'product';
+const id = params.get('id') ?? '1';
+const detail = document.getElementById('detail');
+
+if (type === 'product') {
+  detail.innerHTML = `
+    <h1 id="detail-title">Product #${id}</h1>
+    <p class="price">$79</p>
+    <label>Qty
+      <select id="qty"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+    </label>
+    <button id="add-cart" type="button">Add to cart</button>
+    <p id="cart-count">Cart: 0</p>`;
+  let cart = 0;
+  document.getElementById('add-cart').addEventListener('click', () => {
+    cart += Number(document.getElementById('qty').value);
+    document.getElementById('cart-count').textContent = `Cart: ${cart}`;
+  });
+} else {
+  detail.innerHTML = `
+    <h1 id="detail-title">${type === 'pin' ? 'Idea' : 'Post'} #${id}</h1>
+    <img style="width:100%;max-width:520px;height:300px;object-fit:cover;background:#ddd" alt="" />
+    <p><button id="like-btn" type="button">♡ <span id="likes">0</span></button></p>`;
+  document.getElementById('like-btn').addEventListener('click', () => {
+    const el = document.getElementById('likes');
+    el.textContent = String(Number(el.textContent) + 1);
+  });
+}
+</script>
+</body>
+</html>

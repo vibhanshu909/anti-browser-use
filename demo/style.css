@@ -1,0 +1,41 @@
+body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 960px; }
+nav { display: flex; gap: 1rem; margin-bottom: 1.5rem; }
+form.login { display: grid; gap: .75rem; max-width: 340px; margin-bottom: 2rem; }
+label { display: grid; gap: .25rem; font-size: .9rem; }
+input, button, select { font: inherit; padding: .5rem .75rem; }
+#scroller { height: 180px; overflow-y: scroll; border: 1px solid #999; padding: .5rem 1rem; margin-bottom: 2rem; }
+#panel { position: fixed; right: 1rem; top: 1rem; width: 280px; border: 2px solid #333; padding: 1rem; background: #fff; z-index: 10; }
+#score-value { font-size: 2.5rem; font-weight: 700; }
+#bar-wrap { height: 12px; background: #eee; border: 1px solid #bbb; }
+#bar { height: 100%; width: 0%; background: #c00; transition: width .2s; }
+#breach { display: none; background: #c00; color: #fff; padding: .5rem; margin-top: .75rem; font-weight: 700; }
+#panel table { width: 100%; border-collapse: collapse; font-size: .8rem; margin-top: .75rem; }
+#panel td, #panel th { border-bottom: 1px solid #ddd; padding: .2rem 0; text-align: left; }
+#log { margin-top: .75rem; font-size: .8rem; max-height: 140px; overflow: auto; }
+#submitted { color: #060; font-weight: 700; }
+
+/* Pinterest-style masonry feed */
+.masonry { columns: 4 180px; column-gap: 1rem; }
+.card { display: block; break-inside: avoid; margin-bottom: 1rem; border-radius: 12px; overflow: hidden; color: inherit; text-decoration: none; background: #f4f4f4; }
+.card img { width: 100%; display: block; background: #ddd; }
+.card .t { padding: .4rem .6rem; font-size: .85rem; }
+#sentinel { padding: 2rem; text-align: center; color: #666; }
+
+/* Amazon-style shop */
+.toolbar { display: flex; gap: .75rem; align-items: end; margin-bottom: 1rem; flex-wrap: wrap; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 1rem; }
+.product { border: 1px solid #ccc; padding: .75rem; }
+.product img { width: 100%; height: 120px; object-fit: cover; background: #ddd; }
+.product a { color: #06c; text-decoration: none; font-weight: 600; }
+.price { color: #b12704; font-weight: 700; }
+.pagination { display: flex; gap: .5rem; margin-top: 1.5rem; }
+
+/* Meta/Instagram-style social feed */
+.stories { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .5rem; }
+.story { flex: none; width: 64px; height: 64px; border-radius: 50%; background: #fc0; display: grid; place-items: center; font-size: .7rem; }
+.post { border: 1px solid #ccc; border-radius: 8px; padding: .75rem; margin-bottom: 1.25rem; max-width: 520px; }
+.post img { width: 100%; height: 260px; object-fit: cover; background: #ddd; }
+.post .actions { display: flex; gap: .5rem; align-items: center; margin: .4rem 0; }
+.post form { display: flex; gap: .4rem; }
+.post form input { flex: 1; }
+.comments { font-size: .85rem; margin: .4rem 0; padding-left: 1rem; }

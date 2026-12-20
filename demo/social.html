@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Social — anti-browser-use demo</title>
+<link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+<nav>
+  <a href="./index.html">Home form</a>
+  <a href="./shop.html">Shop</a>
+  <a href="./feed.html">Feed</a>
+  <a href="./social.html">Social</a>
+</nav>
+<h1>Social feed</h1>
+<div class="stories">
+  <div class="story">Ava</div><div class="story">Ben</div><div class="story">Cid</div>
+  <div class="story">Dee</div><div class="story">Eli</div><div class="story">Fay</div>
+</div>
+<main id="posts"></main>
+<div id="sentinel">Loading more…</div>
+<aside id="panel"></aside>
+<script type="module" src="./app.js"></script>
+<script type="module">
+const posts = document.getElementById('posts');
+const sentinel = document.getElementById('sentinel');
+const NAMES = ['ava', 'ben', 'cid', 'dee', 'eli', 'fay', 'gus', 'hal'];
+let nextId = 1;
+
+function post(id) {
+  const name = NAMES[(id - 1) % NAMES.length];
+  const el = document.createElement('article');
+  el.className = 'post';
+  el.dataset.id = String(id);
+  el.innerHTML = `
+    <strong>${name}</strong>
+    <img class="photo" alt="" data-id="${id}" />
+    <div class="actions">
+      <button type="button" class="like-btn">♡ <span class="likes">0</span></button>
+      <a href="./detail.html?type=post&id=${id}">View post</a>
+    </div>
+    <ul class="comments"></ul>
+    <form class="comment-form">
+      <input class="comment-input" placeholder="Add a comment…" autocomplete="off" />
+      <button type="submit">Post</button>
+    </form>`;
+  const like = () => {
+    const likes = el.querySelector('.likes');
+    likes.textContent = String(Number(likes.textContent) + 1);
+  };
+  el.querySelector('.like-btn').addEventListener('click', like);
+  el.querySelector('.photo').addEventListener('dblclick', like);
+  el.querySelector('.comment-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = el.querySelector('.comment-input');
+    const li = document.createElement('li');
+    li.textContent = input.value;
+    el.querySelector('.comments').appendChild(li);
+    input.value = '';
+  });
+  return el;
+}
+
+function loadBatch(n = 3) {
+  for (let i = 0; i < n; i++) posts.appendChild(post(nextId++));
+}
+loadBatch(3);
+
+new IntersectionObserver((entries) => {
+  if (entries[0].isIntersecting) loadBatch(3);
+}).observe(sentinel);
+</script>
+</body>
+</html>

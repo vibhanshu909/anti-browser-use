@@ -57,7 +57,8 @@ async function waitForServer() {
 }
 
 async function centerOf(page, selector) {
-  const box = await page.locator(selector).boundingBox();
+  const loc = typeof selector === 'string' ? page.locator(selector) : selector;
+  const box = await loc.boundingBox();
   if (!box) throw new Error(`no bounding box for ${selector}`);
   return { x: box.x + box.width / 2, y: box.y + box.height / 2, box };
 }
@@ -146,6 +147,178 @@ async function humanLike(page) {
   }
 }
 
+// --- Multi-page helpers -------------------------------------------------
+const MP = (p) => `http://127.0.0.1:${PORT}/demo/${p}?threshold=0.75&intervalMs=5000`;
+
+async function botClick(page, target, { steps } = {}) {
+  const c = await centerOf(page, target);
+  if (steps) await page.mouse.move(c.x, c.y, { steps });
+  else await page.mouse.move(c.x, c.y);
+  await page.mouse.down();
+  await page.mouse.up();
+  return c;
+}
+
+function makeHuman(page, seed) {
+  const rand = mulberry(seed);
+  let pos = { x: 80, y: 80 };
+  const curvedMoveTo = async (to) => {
+    const ctrl = {
+      x: (pos.x + to.x) / 2 + (rand() - 0.5) * 140,
+      y: (pos.y + to.y) / 2 + (rand() - 0.5) * 140,
+    };
+    for (let i = 1; i <= 14; i++) {
+      const f = i / 14;
+      await page.mouse.move(
+        (1 - f) ** 2 * pos.x + 2 * (1 - f) * f * ctrl.x + f ** 2 * to.x,
+        (1 - f) ** 2 * pos.y + 2 * (1 - f) * f * ctrl.y + f ** 2 * to.y,
+      );
+      await sleep(18 + rand() * 30);
+    }
+    pos = to;
+  };
+  const clickNear = async (target) => {
+    const loc = typeof target === 'string' ? page.locator(target) : target;
+    const box = await loc.boundingBox();
+    const to = {
+      x: box.x + box.width * (0.25 + rand() * 0.5),
+      y: box.y + box.height * (0.25 + rand() * 0.5),
+    };
+    await curvedMoveTo(to);
+    await sleep(120 + rand() * 200);
+    await page.mouse.down();
+    await sleep(100 + rand() * 90);
+    await page.mouse.up();
+    await sleep(150 + rand() * 150);
+  };
+  const typeHuman = async (text) => {
+    for (const ch of text) {
+      await page.keyboard.type(ch);
+      await sleep(70 + rand() * 190);
+    }
+  };
+  const scrollVaried = async (deltas) => {
+    for (const d of deltas) {
+      await page.mouse.wheel(0, d);
+      await sleep(200 + rand() * 400);
+    }
+  };
+  return { curvedMoveTo, clickNear, typeHuman, scrollVaried, rand };
+}
+
+// First feed card whose center is in the viewport and clear of the fixed panel.
+async function pickCardIndex(page) {
+  const idx = await page.evaluate(() => {
+    const panel = document.getElementById('panel')?.getBoundingClientRect();
+    const cards = [...document.querySelectorAll('.card')];
+    return cards.findIndex((c) => {
+      const r = c.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const underPanel =
+        panel && cx > panel.left - 5 && cx < panel.right + 5 && cy > panel.top - 5 && cy < panel.bottom + 5;
+      return !underPanel && cy > 0 && cy < innerHeight && r.width > 0;
+    });
+  });
+  if (idx < 0) throw new Error('no clickable feed card found');
+  return idx;
+}
+
+async function sessionBreaches(page) {
+  return page.evaluate(() => JSON.parse(sessionStorage.getItem('abu-breaches') ?? '[]'));
+}
+
+async function agentMultipage(page) {
+  await page.goto(MP('shop.html'));
+  await page.evaluate(() => sessionStorage.removeItem('abu-breaches'));
+
+  // Amazon-style search: teleport into the box, metronome typing, Enter.
+  await botClick(page, '#search');
+  await page.keyboard.type('headphones', { delay: 45 });
+  await page.keyboard.press('Enter');
+  await page.waitForURL(/q=headphones/);
+  await page.locator('.product').first().waitFor();
+
+  // Straight-line travel into a product, dead-center click, add-to-cart x2.
+  await botClick(page, page.locator('.product a').nth(0), { steps: 12 });
+  await page.waitForURL(/detail\.html.*product/);
+  await botClick(page, '#add-cart');
+  await botClick(page, '#add-cart');
+  await page.goBack();
+  await page.waitForURL(/shop\.html/);
+
+  // Pinterest-style feed: fixed wheel steps load more cards, click a late card.
+  await botClick(page, 'nav a[href*="feed"]');
+  await page.waitForURL(/feed\.html/);
+  const before = await page.locator('.card').count();
+  const feedCenter = await centerOf(page, '#feed');
+  await page.mouse.move(feedCenter.x, feedCenter.y);
+  for (let i = 0; i < 12; i++) { await page.mouse.wheel(0, 500); await sleep(90); }
+  const after = await page.locator('.card').count();
+  console.log(`feed infinite scroll: ${before} -> ${after} cards`);
+  await botClick(page, page.locator('.card').nth(await pickCardIndex(page)));
+  await page.waitForURL(/detail\.html.*pin/);
+  await page.goBack();
+  await page.keyboard.press('Home'); // back-nav restores deep scroll; return to top nav
+  await page.waitForTimeout(300);
+
+  // Meta/Instagram-style social: fixed scroll, double-click like, keyless comment.
+  await botClick(page, 'nav a[href*="social"]');
+  await page.waitForURL(/social\.html/);
+  const postCenter = await centerOf(page, page.locator('.post .photo').first());
+  await page.mouse.move(postCenter.x, postCenter.y);
+  for (let i = 0; i < 8; i++) { await page.mouse.wheel(0, 500); await sleep(90); }
+  const photo = await centerOf(page, page.locator('.post .photo').first());
+  await page.mouse.dblclick(photo.x, photo.y);
+  await botClick(page, page.locator('.post .comment-input').first());
+  await page.keyboard.insertText('Great shot!');
+  await botClick(page, page.locator('.post form button').first());
+  await page.waitForTimeout(400);
+}
+
+async function humanMultipage(page) {
+  const h = makeHuman(page, 7);
+  await page.goto(MP('shop.html'));
+  await page.evaluate(() => sessionStorage.removeItem('abu-breaches'));
+
+  await h.clickNear('#search');
+  await h.typeHuman('headphones');
+  await page.keyboard.press('Enter');
+  await page.waitForURL(/q=headphones/);
+  await page.locator('.product').first().waitFor();
+  await page.waitForTimeout(900);
+
+  await h.clickNear(page.locator('.product a').nth(0));
+  await page.waitForURL(/detail\.html.*product/);
+  await page.waitForTimeout(1100);
+  await h.clickNear('#add-cart');
+  await page.goBack();
+  await page.waitForURL(/shop\.html/);
+
+  await h.clickNear('nav a[href*="feed"]');
+  await page.waitForURL(/feed\.html/);
+  const before = await page.locator('.card').count();
+  await h.curvedMoveTo(await centerOf(page, '#feed'));
+  await h.scrollVaried([160, 420, 90, 610, 230, 470, 120, 350]);
+  const after = await page.locator('.card').count();
+  console.log(`feed infinite scroll: ${before} -> ${after} cards`);
+  await page.waitForTimeout(700);
+  await h.clickNear(page.locator('.card').nth(await pickCardIndex(page)));
+  await page.waitForURL(/detail\.html.*pin/);
+  await page.goBack();
+  await page.keyboard.press('Home');
+  await page.waitForTimeout(400);
+
+  await h.clickNear('nav a[href*="social"]');
+  await page.waitForURL(/social\.html/);
+  await h.scrollVaried([200, 540, 130, 380, 90, 460]);
+  await h.clickNear(page.locator('.post .like-btn').first());
+  await h.clickNear(page.locator('.post .comment-input').first());
+  await h.typeHuman('Great shot!');
+  await h.clickNear(page.locator('.post form button').first());
+  await page.waitForTimeout(400);
+}
+
 async function report(page, label) {
   const data = await page.evaluate(() => ({
     breaches: window.__breaches.length,
@@ -207,6 +380,32 @@ async function main() {
     console.log(humanClean ? 'HUMAN: not flagged ✓' : 'HUMAN: flagged ✗ (false positive)');
     if (!humanClean) exitCode = 1;
     await humanPage.close();
+
+    // Scenario 3: multi-page agent journey (shop -> detail -> feed -> social)
+    const mpAgent = await browser.newPage();
+    await maskWebdriver(mpAgent);
+    await agentMultipage(mpAgent);
+    const mpAgentBreaches = await sessionBreaches(mpAgent);
+    const mpAgentLast = await report(mpAgent, 'agent multi-page (shop/feed/social)');
+    console.log(`cross-page breaches=${mpAgentBreaches.length} pages=${[...new Set(mpAgentBreaches.map((b) => b.page))].join(',')}`);
+    await mpAgent.screenshot({ path: join(evidenceDir, 'multipage-agent.png') });
+    const mpAgentDetected = mpAgentBreaches.length > 0;
+    console.log(mpAgentDetected ? 'AGENT MULTI-PAGE: detected ✓' : 'AGENT MULTI-PAGE: NOT detected ✗');
+    if (!mpAgentDetected) exitCode = 1;
+    await mpAgent.close();
+
+    // Scenario 4: human-like multi-page journey
+    const mpHuman = await browser.newPage();
+    await maskWebdriver(mpHuman);
+    await humanMultipage(mpHuman);
+    const mpHumanBreaches = await sessionBreaches(mpHuman);
+    await report(mpHuman, 'human multi-page (shop/feed/social)');
+    console.log(`cross-page breaches=${mpHumanBreaches.length}`);
+    await mpHuman.screenshot({ path: join(evidenceDir, 'multipage-human.png') });
+    const mpHumanClean = mpHumanBreaches.length === 0;
+    console.log(mpHumanClean ? 'HUMAN MULTI-PAGE: not flagged ✓' : 'HUMAN MULTI-PAGE: flagged ✗ (false positive)');
+    if (!mpHumanClean) exitCode = 1;
+    await mpHuman.close();
   } finally {
     await browser?.close().catch(() => {});
     server.kill();

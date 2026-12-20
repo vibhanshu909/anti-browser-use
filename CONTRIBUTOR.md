@@ -111,8 +111,9 @@ npx playwright-core install chromium
 | `src/index.js` | the whole detector: event handlers, per-window state, signal computation, scoring, timer/emissions |
 | `src/index.d.ts` | public TypeScript types (`createBotDetector`, options, `BotScoreDetails`) |
 | `test/detector.test.js` | unit tests with a fake `EventTarget` + injected clock: empty-window 0, agent-like breach-once-per-window, human-like below threshold, paste provenance, bulk-insert detection |
-| `demo/index.html`, `demo/server.mjs` | zero-dependency static demo page + server; live score panel and breach banner |
-| `test-env/agent-test.mjs` | Playwright scenarios: textbook CDP agent vs human-like control (curved paths, varied timing); screenshots land in `test-env/evidence/` (gitignored) |
+| `demo/index.html`, `demo/server.mjs`, `demo/app.js`, `demo/style.css` | zero-dependency static demo + server; shared score panel/breach banner (`app.js` also persists breaches to `sessionStorage` across multi-page navigations, as a real app would report them server-side) |
+| `demo/shop.html`, `demo/feed.html`, `demo/social.html`, `demo/detail.html` | simulated big-site layouts: Amazon-style shop (search/filter/pagination), Pinterest-style masonry feed with infinite scroll, Meta/Instagram-style social feed (stories, posts, like/comment, infinite scroll) |
+| `test-env/agent-test.mjs` | Playwright scenarios: textbook CDP agent vs human-like control (curved paths, varied timing), plus multi-page agent/human journeys across shop → detail → feed → social; screenshots land in `test-env/evidence/` (gitignored) |
 
 ## Adding or tuning a signal
 

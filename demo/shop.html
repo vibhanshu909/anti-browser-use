@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Shop — anti-browser-use demo</title>
+<link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+<nav>
+  <a href="./index.html">Home form</a>
+  <a href="./shop.html">Shop</a>
+  <a href="./feed.html">Feed</a>
+  <a href="./social.html">Social</a>
+</nav>
+<h1>Shop</h1>
+<form class="toolbar" method="get" action="./shop.html">
+  <label>Search <input id="search" name="q" type="search" autocomplete="off" /></label>
+  <button id="search-btn" type="submit">Search</button>
+  <label>Sort
+    <select id="sort" name="sort">
+      <option>Featured</option><option>Price ascending</option><option>Price descending</option>
+    </select>
+  </label>
+</form>
+<p id="results-meta"></p>
+<main class="grid" id="products"></main>
+<nav class="pagination">
+  <a href="./shop.html?page=1">1</a>
+  <a href="./shop.html?page=2">2</a>
+  <a href="./detail.html?type=product&id=1">Deal of the day</a>
+</nav>
+<aside id="panel"></aside>
+<script type="module" src="./app.js"></script>
+<script type="module">
+const PRODUCTS = [
+  ['Wireless headphones', 79], ['Mechanical keyboard', 129], ['Studio monitor', 249],
+  ['USB-C hub', 39], ['Ergonomic chair', 329], ['4K webcam', 99],
+  ['Portable SSD 1TB', 89], ['Laptop stand', 45], ['Smart lamp', 59],
+  ['Noise-cancelling earbuds', 119], ['Graphics tablet', 199], ['Desk mat XL', 25],
+];
+const params = new URLSearchParams(location.search);
+const q = (params.get('q') ?? '').toLowerCase();
+const page = Number(params.get('page') ?? 1);
+const shown = PRODUCTS.filter(([t]) => !q || t.toLowerCase().includes(q));
+document.getElementById('results-meta').textContent =
+  `${shown.length} result(s)${q ? ` for “${params.get('q')}”` : ''} — page ${page}`;
+document.getElementById('products').innerHTML = shown.map(([title, price], i) => `
+  <article class="product">
+    <img alt="" />
+    <a href="./detail.html?type=product&id=${i + 1}">${title}</a>
+    <p class="price">$${price}</p>
+    <button type="button" class="buy">Add to cart</button>
+  </article>`).join('');
+document.getElementById('search')?.focus({ preventScroll: true });
+</script>
+</body>
+</html>
